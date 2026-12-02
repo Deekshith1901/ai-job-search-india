@@ -1,0 +1,32 @@
+{
+  "name": "Your Name",
+  "email": "you@example.com",
+  "phone": "",
+  "location": "Hyderabad, India",
+  "links": [
+    { "label": "GitHub", "url": "https://github.com/your-handle" },
+    { "label": "LinkedIn", "url": "https://www.linkedin.com/in/your-handle/" }
+  ],
+  "education": [
+    { "school": "Your University", "degree": "B.Tech Computer Science (AI & Data Science)", "dates": "2022 – 2026", "details": "CGPA 7.9" }
+  ],
+  "skills": ["Python", "SQL", "TypeScript", "React.js", "Next.js", "Node.js", "Express.js", "PostgreSQL", "Supabase", "scikit-learn", "Pandas", "Streamlit"],
+  "experience": [
+    {
+      "company": "Example Company",
+      "role": "AI Developer Intern",
+      "dates": "May – Jul 2025",
+      "bullets": ["Shipped 2+ GenAI/LLM apps on Hugging Face Spaces with 40+ active user sessions."]
+    }
+  ],
+  "projects": [
+    {
+      "name": "BazaarCast",
+      "tech": "Python, Pandas, Scikit-Learn, Streamlit",
+      "link": "https://github.com/your-handle/BazaarCast",
+      "bullets": ["Built an end-to-end retail demand forecasting pipeline: data cleaning, feature engineering, model evaluation.", "Shipped interactive Streamlit dashboards for business insights."]
+    }
+  ],
+  "achievements": ["Smart India Hackathon 2025 – Round 2 Qualifier"],
+  "certifications": ["Microsoft Azure AI Fundamentals (AI-900)"]
+}
