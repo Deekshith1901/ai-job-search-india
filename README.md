@@ -19,7 +19,7 @@
 
 JobForge brings the main steps of a job search into one place:
 
-1. Sign in with Google, GitHub, or LinkedIn (after enabling the provider in Supabase).
+1. Sign in with email and password, Google, or GitHub.
 2. Add your work history or select a text-based PDF resume. PDF text extraction runs in your browser.
 3. Search Adzuna by role, location, country, work schedule, and job or internship type.
 4. Open optional searches scoped to LinkedIn, Naukri, Unstop, Glassdoor, Indeed, Internshala, Wellfound, and company career pages.
@@ -34,7 +34,7 @@ JobForge does not scrape or sign in to job boards and does not submit applicatio
 
 - Node.js 20 or newer
 - npm
-- A Supabase project with Google sign-in configured
+- A Supabase project with email/password authentication configured
 - An Adzuna API app for live listings
 - A Gemini API key, either your own (BYOK) or a server key for private deployments
 
@@ -81,10 +81,11 @@ BYOK users should create and manage their keys through [Google AI Studio](https:
 ## Supabase and sign-in
 
 1. Create a Supabase project and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-2. In **Authentication → URL Configuration**, set the Site URL to your app’s origin and add allowed redirect URLs for `http://localhost:3000` and your deployed app origin.
-3. In **Authentication → Sign In / Providers**, enable Google and configure its OAuth credentials.
-4. To add GitHub or LinkedIn, create an OAuth app with the provider and register Supabase’s callback URL as the provider’s redirect URI. It is usually `https://<project-ref>.supabase.co/auth/v1/callback`.
-5. Enable GitHub or **LinkedIn (OIDC)** in Supabase and enter that provider’s Client ID and Client Secret.
+2. In **Authentication → Sign In / Providers**, enable **Email** and turn on **Confirm email**. New users must verify their email once; after verification they can sign in with their password without another code.
+3. In **Authentication → Email Templates → Confirm signup**, include `{{ .Token }}` in the message body so Supabase sends a one-time verification code. The app accepts the 6-digit code and can request a resend.
+4. In **Authentication → URL Configuration**, set the Site URL to your app’s origin and add allowed redirect URLs for `http://localhost:3000` and your deployed app origin.
+5. To enable Google or GitHub sign-in, create an OAuth app with the provider and register Supabase’s callback URL as the provider’s redirect URI. It is usually `https://<project-ref>.supabase.co/auth/v1/callback`.
+6. Enable the Google or GitHub provider in Supabase and enter its Client ID and Client Secret. LinkedIn remains an optional job-search source, not a sign-in provider.
 
 The Supabase callback URL belongs in the provider’s developer console. The local and deployed app URLs belong in Supabase’s allowed redirect URL list. Keep OAuth client secrets private.
 

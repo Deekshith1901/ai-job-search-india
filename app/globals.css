@@ -187,6 +187,35 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
 .auth-card { width: min(100%, 420px); margin: 24px auto 0; padding: 28px; text-align: center; }
 .auth-card h2 { margin: 0 0 6px; font-size: 1.25rem; }
 .auth-card .sub { margin-bottom: 18px; }
+.email-auth-form { display: grid; gap: 8px; text-align: left; }
+.email-auth-form label { margin: 4px 0 -4px; }
+.email-auth-form input { min-height: 44px; }
+.email-auth-form > button { min-height: 46px; margin-top: 6px; }
+.email-auth-form #verification-code { text-align: center; font-size: 1.15rem; letter-spacing: .3em; }
+.auth-switch { margin: 8px 0 0; color: var(--muted); font-size: .85rem; text-align: center; }
+.auth-text-button {
+  display: inline;
+  padding: 0;
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.auth-text-button:hover:not(:disabled) {
+  color: var(--accent-hover);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  transform: none;
+}
+.auth-actions { display: flex; justify-content: space-between; gap: 10px; }
+.auth-actions .auth-text-button { font-size: .82rem; }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 12px; color: var(--muted); font-size: .78rem; }
+.auth-divider::before, .auth-divider::after { height: 1px; flex: 1; background: var(--line); content: ""; }
+.auth-message { margin: 12px 0 0; font-size: .86rem; text-align: left; }
 .oauth-buttons { display: grid; gap: 10px; }
 .oauth-buttons .oauth-button {
   position: relative;

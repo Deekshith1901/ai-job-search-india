@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import example from "@/data/profile.example.json";
 import { ProfileSchema, type Analysis, type Profile, type Review, type Tailored } from "@/lib/schemas";
@@ -92,6 +92,13 @@ export default function Home() {
   const [authClient, setAuthClient] = useState<SupabaseClient | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [authMode, setAuthMode] = useState<"sign-in" | "sign-up" | "verify">("sign-in");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [verificationCode, setVerificationCode] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMessage, setAuthMessage] = useState("");
   const [resumeText, setResumeText] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [geminiKey, setGeminiKey] = useState("");
@@ -341,7 +348,7 @@ export default function Home() {
     }
   }
 
-  async function signIn(provider: "google" | "github" | "linkedin_oidc") {
+  async function signIn(provider: "google" | "github") {
     if (!authClient) return;
     setError("");
     try {
@@ -352,6 +359,84 @@ export default function Home() {
       if (signInError) setError(signInError.message);
     } catch (e) {
       setError(e instanceof Error ? e.message : `Could not start ${provider} sign-in`);
+    }
+  }
+
+  async function submitEmailAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!authClient) return;
+    setError("");
+    setAuthMessage("");
+    const email = authEmail.trim();
+    setAuthBusy(true);
+    try {
+      if (authMode === "sign-up") {
+        if (authPassword !== confirmPassword) {
+          setError("Passwords do not match.");
+          return;
+        }
+        const { data, error: signUpError } = await authClient.auth.signUp({
+          email,
+          password: authPassword,
+          options: { emailRedirectTo: window.location.origin },
+        });
+        if (signUpError) throw signUpError;
+        if (data.session) {
+          setAuthMessage("Account created. Email confirmation is disabled in Supabase; enable Confirm email to require a verification code for new accounts.");
+          return;
+        }
+        setAuthMode("verify");
+        setVerificationCode("");
+        setAuthMessage("We sent a verification code. Check your inbox or resend it below.");
+        return;
+      }
+
+      const { error: signInError } = await authClient.auth.signInWithPassword({ email, password: authPassword });
+      if (signInError) throw signInError;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Email sign-in failed");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function verifyEmailCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!authClient) return;
+    setError("");
+    setAuthMessage("");
+    setAuthBusy(true);
+    try {
+      const { error: verifyError } = await authClient.auth.verifyOtp({
+        email: authEmail.trim(),
+        token: verificationCode.trim(),
+        type: "email",
+      });
+      if (verifyError) throw verifyError;
+      setAuthMessage("Email verified successfully.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not verify this code");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function resendVerificationCode() {
+    if (!authClient) return;
+    setError("");
+    setAuthMessage("");
+    setAuthBusy(true);
+    try {
+      const { error: resendError } = await authClient.auth.resend({
+        type: "signup",
+        email: authEmail.trim(),
+      });
+      if (resendError) throw resendError;
+      setAuthMessage(`A new verification code was sent to ${authEmail.trim()}.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not resend the verification code");
+    } finally {
+      setAuthBusy(false);
     }
   }
 
@@ -567,39 +652,126 @@ export default function Home() {
           <p className="sub">A thoughtful workspace for your next career move.</p>
         </div>
         <div className="card auth-card">
-          <h2>Welcome</h2>
-          <p className="sub">Sign in to keep your resume and applications organized.</p>
-          <div className="oauth-buttons">
-            <button className="oauth-button" onClick={() => void signIn("google")} disabled={!authClient}>
-              <span className="oauth-logo" aria-hidden="true">
-                <svg viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.1 5.1 0 0 1-2.2 3.34v2.77h3.57c2.08-1.92 3.27-4.75 3.27-8.12Z"/>
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.63l-3.57-2.77c-.99.66-2.25 1.06-3.71 1.06-2.85 0-5.27-1.92-6.13-4.5H2.18v2.84A11 11 0 0 0 12 23Z"/>
-                  <path fill="#FBBC05" d="M5.87 14.16a6.6 6.6 0 0 1 0-4.32V7H2.18a11 11 0 0 0 0 10Z"/>
-                  <path fill="#EA4335" d="M12 4.37c1.62 0 3.06.56 4.21 1.66l3.15-3.15C17.45 1.07 14.97 0 12 0A11 11 0 0 0 2.18 7l3.69 2.84c.86-2.58 3.28-4.5 6.13-4.5Z"/>
-                </svg>
-              </span>
-              <span>Continue with Google</span>
-            </button>
-            <button className="oauth-button" onClick={() => void signIn("linkedin_oidc")} disabled={!authClient}>
-              <span className="oauth-logo" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.44-2.13 2.94v5.67H9.35V8.99h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.29ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V8.99h3.56v11.46ZM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56c0 .95.79 1.72 1.77 1.72h20.45c.98 0 1.78-.77 1.78-1.72V1.72c0-.95-.8-1.72-1.78-1.72Z"/>
-                </svg>
-              </span>
-              <span>Continue with LinkedIn</span>
-            </button>
-            <button className="oauth-button" onClick={() => void signIn("github")} disabled={!authClient}>
-              <span className="oauth-logo" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.72 1.16 1.72 1.16 1 1.71 2.62 1.22 3.26.93.1-.73.39-1.22.71-1.5-2.5-.28-5.13-1.25-5.13-5.57 0-1.23.44-2.23 1.16-3.02-.12-.29-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.69.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.33-2.64 5.29-5.15 5.57.4.35.76 1.03.76 2.08v3.1c0 .3.2.65.78.54A11.2 11.2 0 0 0 12 .8Z"/>
-                </svg>
-              </span>
-              <span>Continue with GitHub</span>
-            </button>
-          </div>
-          <p className="oauth-note">Enable each provider in Supabase before using it.</p>
-          {error && <p className="err">{error}</p>}
+          <h2>{authMode === "verify" ? "Verify your email" : authMode === "sign-up" ? "Create your account" : "Welcome back"}</h2>
+          <p className="sub">
+            {authMode === "verify"
+              ? `Enter the 6-digit code sent to ${authEmail}.`
+              : authMode === "sign-up"
+                ? "Create an account to keep your resume and applications organized."
+                : "Sign in to keep your resume and applications organized."}
+          </p>
+          {authMode === "verify" ? (
+            <form className="email-auth-form" onSubmit={(event) => void verifyEmailCode(event)}>
+              <label htmlFor="verification-code">Email verification code</label>
+              <input
+                id="verification-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                value={verificationCode}
+                onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="123456"
+                required
+              />
+              <button type="submit" disabled={!authClient || authBusy || verificationCode.length !== 6}>
+                {authBusy ? "Verifying…" : "Verify email"}
+              </button>
+              <div className="auth-actions">
+                <button type="button" className="auth-text-button" onClick={() => void resendVerificationCode()} disabled={!authClient || authBusy}>
+                  Resend code
+                </button>
+                <button type="button" className="auth-text-button" onClick={() => { setAuthMode("sign-up"); setError(""); setAuthMessage(""); }} disabled={authBusy}>
+                  Change email
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form className="email-auth-form" onSubmit={(event) => void submitEmailAuth(event)}>
+              <label htmlFor="auth-email">Email</label>
+              <input
+                id="auth-email"
+                type="email"
+                autoComplete="email"
+                value={authEmail}
+                onChange={(event) => setAuthEmail(event.target.value)}
+                placeholder="you@example.com"
+                required
+              />
+              <label htmlFor="auth-password">Password</label>
+              <input
+                id="auth-password"
+                type="password"
+                autoComplete={authMode === "sign-up" ? "new-password" : "current-password"}
+                minLength={6}
+                value={authPassword}
+                onChange={(event) => setAuthPassword(event.target.value)}
+                required
+              />
+              {authMode === "sign-up" && (
+                <>
+                  <label htmlFor="confirm-password">Confirm password</label>
+                  <input
+                    id="confirm-password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    required
+                  />
+                </>
+              )}
+              <button type="submit" disabled={!authClient || authBusy}>
+                {authBusy ? "Please wait…" : authMode === "sign-up" ? "Create account" : "Sign in"}
+              </button>
+              <p className="auth-switch">
+                {authMode === "sign-up" ? "Already have an account?" : "New to JobForge?"}{" "}
+                <button
+                  type="button"
+                  className="auth-text-button"
+                  onClick={() => {
+                    setAuthMode(authMode === "sign-up" ? "sign-in" : "sign-up");
+                    setError("");
+                    setAuthMessage("");
+                  }}
+                  disabled={authBusy}
+                >
+                  {authMode === "sign-up" ? "Sign in" : "Create account"}
+                </button>
+              </p>
+            </form>
+          )}
+          {authMessage && <p className="notice auth-message" role="status">{authMessage}</p>}
+          {error && <p className="err" role="alert">{error}</p>}
+          {authMode !== "verify" && (
+            <>
+              <div className="auth-divider"><span>or continue with</span></div>
+              <div className="oauth-buttons">
+                <button className="oauth-button" onClick={() => void signIn("google")} disabled={!authClient || authBusy}>
+                  <span className="oauth-logo" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.1 5.1 0 0 1-2.2 3.34v2.77h3.57c2.08-1.92 3.27-4.75 3.27-8.12Z"/>
+                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.63l-3.57-2.77c-.99.66-2.25 1.06-3.71 1.06-2.85 0-5.27-1.92-6.13-4.5H2.18v2.84A11 11 0 0 0 12 23Z"/>
+                      <path fill="#FBBC05" d="M5.87 14.16a6.6 6.6 0 0 1 0-4.32V7H2.18a11 11 0 0 0 0 10Z"/>
+                      <path fill="#EA4335" d="M12 4.37c1.62 0 3.06.56 4.21 1.66l3.15-3.15C17.45 1.07 14.97 0 12 0A11 11 0 0 0 2.18 7l3.69 2.84c.86-2.58 3.28-4.5 6.13-4.5Z"/>
+                    </svg>
+                  </span>
+                  <span>Continue with Google</span>
+                </button>
+                <button className="oauth-button" onClick={() => void signIn("github")} disabled={!authClient || authBusy}>
+                  <span className="oauth-logo" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.72 1.16 1.72 1.16 1 1.71 2.62 1.22 3.26.93.1-.73.39-1.22.71-1.5-2.5-.28-5.13-1.25-5.13-5.57 0-1.23.44-2.23 1.16-3.02-.12-.29-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.69.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.33-2.64 5.29-5.15 5.57.4.35.76 1.03.76 2.08v3.1c0 .3.2.65.78.54A11.2 11.2 0 0 0 12 .8Z"/>
+                    </svg>
+                  </span>
+                  <span>Continue with GitHub</span>
+                </button>
+              </div>
+            </>
+          )}
+          <p className="oauth-note">Email verification is required only when you create an account.</p>
         </div>
         <p className="signin-footnote">Your resume stays in this browser unless you enable background search.</p>
         <section className="landing-copy" aria-labelledby="landing-heading">
