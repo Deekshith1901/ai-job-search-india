@@ -87,17 +87,6 @@ function safeHttpUrl(value: string): string | null {
   }
 }
 
-const PASSWORD_SYMBOLS = "!@#$%^&*()_+-=[]{};'\\:\"|<>?,./`~";
-
-function getPasswordPolicyError(password: string): string | null {
-  const missing: string[] = [];
-  if (!/[a-z]/.test(password)) missing.push("a lowercase letter");
-  if (!/[A-Z]/.test(password)) missing.push("an uppercase letter");
-  if (!/[0-9]/.test(password)) missing.push("a number");
-  if (![...PASSWORD_SYMBOLS].some((symbol) => password.includes(symbol))) missing.push("a special character");
-  return missing.length ? `Add ${missing.join(", ")} to your password.` : null;
-}
-
 export default function Home() {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [authClient, setAuthClient] = useState<SupabaseClient | null>(null);
@@ -382,11 +371,6 @@ export default function Home() {
     setAuthBusy(true);
     try {
       if (authMode === "sign-up") {
-        const passwordPolicyError = getPasswordPolicyError(authPassword);
-        if (passwordPolicyError) {
-          setError(passwordPolicyError);
-          return;
-        }
         if (authPassword !== confirmPassword) {
           setError("Passwords do not match.");
           return;
@@ -721,16 +705,12 @@ export default function Home() {
                 type="password"
                 autoComplete={authMode === "sign-up" ? "new-password" : "current-password"}
                 minLength={6}
-                aria-describedby={authMode === "sign-up" ? "password-requirements" : undefined}
                 value={authPassword}
                 onChange={(event) => setAuthPassword(event.target.value)}
                 required
               />
               {authMode === "sign-up" && (
                 <>
-                  <p id="password-requirements" className="auth-hint">
-                    Use at least one lowercase letter, uppercase letter, number, and special character.
-                  </p>
                   <label htmlFor="confirm-password">Confirm password</label>
                   <input
                     id="confirm-password"
