@@ -4,8 +4,8 @@ import Image from "next/image";
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import example from "@/data/profile.example.json";
-import { scoreOriginalResume, scoreTailoredResume, type AtsScore } from "@/lib/ats-score";
-import { ProfileSchema, type Analysis, type Profile, type Review, type Tailored } from "@/lib/schemas";
+import { scoreOriginalResume, scoreOriginalResumeForJob, scoreTailoredResume, type AtsScore } from "@/lib/ats-score";
+import { ProfileSchema, TailoredSchema, type Analysis, type Profile, type Review, type Tailored } from "@/lib/schemas";
 
 type Stage = "parse-profile" | "analyze" | "tailor" | "review" | "revise";
 interface AppConfig {
@@ -13,6 +13,8 @@ interface AppConfig {
   authConfigured: boolean;
   jobSearchConfigured: boolean;
   backgroundSearchConfigured: boolean;
+  emailNotificationsConfigured: boolean;
+  trackerConfigured: boolean;
   supabaseUrl: string;
   supabaseAnonKey: string;
 }
@@ -40,7 +42,21 @@ interface Result {
   review: Review;
   tailored: Tailored;
   atsScore: AtsScore;
+  originalJobAtsScore: AtsScore;
   warnings: string[];
+}
+interface TrackerApplication {
+  id: string;
+  created_at: string;
+  company: string;
+  title: string;
+  fit_score: number | null;
+  status: string;
+  job_url: string | null;
+  result: {
+    profile?: unknown;
+    tailored?: unknown;
+  };
 }
 
 const SEARCH_SOURCES = [
@@ -92,6 +108,17 @@ function safeHttpUrl(value: string): string | null {
   }
 }
 
+async function requestTrackerApplications(token: string, accessKey: string): Promise<TrackerApplication[]> {
+  const response = await fetch("/api/applications", {
+    headers: { authorization: `Bearer ${token}`, "x-access-key": accessKey },
+    cache: "no-store",
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error ?? `Could not load tracker (${response.status})`);
+  if (!Array.isArray(data.applications)) throw new Error("Tracker returned an invalid response.");
+  return data.applications as TrackerApplication[];
+}
+
 export default function Home() {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [authClient, setAuthClient] = useState<SupabaseClient | null>(null);
@@ -130,6 +157,9 @@ export default function Home() {
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [saveMsg, setSaveMsg] = useState("");
+  const [trackedApplications, setTrackedApplications] = useState<TrackerApplication[]>([]);
+  const [trackerLoading, setTrackerLoading] = useState(false);
+  const [trackerError, setTrackerError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -180,6 +210,7 @@ export default function Home() {
       setBackgroundEnabled(false);
       setBackgroundMatches([]);
       setBackgroundReady(false);
+      setTrackedApplications([]);
       setGeminiKey("");
       setAccessKey("");
       return;
@@ -232,6 +263,28 @@ export default function Home() {
       });
     return () => { active = false; };
   }, [session, config?.backgroundSearchConfigured, accessKey]);
+
+  useEffect(() => {
+    if (!session || !config?.trackerConfigured || config.publicMode) {
+      setTrackedApplications([]);
+      setTrackerLoading(false);
+      return;
+    }
+    let active = true;
+    setTrackerLoading(true);
+    setTrackerError("");
+    requestTrackerApplications(session.access_token, accessKey)
+      .then((applications) => {
+        if (active) setTrackedApplications(applications);
+      })
+      .catch((e: unknown) => {
+        if (active) setTrackerError(e instanceof Error ? e.message : "Could not load tracker.");
+      })
+      .finally(() => {
+        if (active) setTrackerLoading(false);
+      });
+    return () => { active = false; };
+  }, [session, config?.trackerConfigured, config?.publicMode, accessKey]);
 
   function saveResumeText(value: string) {
     setResumeText(value);
@@ -553,6 +606,7 @@ export default function Home() {
         review,
         tailored: final.tailored,
         atsScore: scoreTailoredResume(profile, analysis, final.tailored),
+        originalJobAtsScore: scoreOriginalResumeForJob(resumeText, profile, analysis),
         warnings: [...new Set([...draft.warnings, ...final.warnings])],
       });
     } catch (e) {
@@ -578,13 +632,36 @@ export default function Home() {
           title: result.analysis.title,
           fitScore: result.analysis.fit.score,
           jobUrl: jobUrl || undefined,
-          result,
+          result: { ...result, profile },
         }),
       });
       const json = await res.json().catch(() => ({}));
-      setSaveMsg(res.ok ? "Saved to your tracker." : json.error ?? "Save failed");
+      if (!res.ok) {
+        setSaveMsg(json.error ?? "Save failed");
+        return;
+      }
+      setSaveMsg("Saved to your tracker.");
+      try {
+        setTrackedApplications(await requestTrackerApplications(session.access_token, accessKey));
+        setTrackerError("");
+      } catch (e) {
+        setTrackerError(e instanceof Error ? e.message : "Could not refresh tracker.");
+      }
     } catch (e) {
       setSaveMsg(e instanceof Error ? e.message : "Save failed");
+    }
+  }
+
+  async function refreshTracker() {
+    if (!session) return;
+    setTrackerLoading(true);
+    setTrackerError("");
+    try {
+      setTrackedApplications(await requestTrackerApplications(session.access_token, accessKey));
+    } catch (e) {
+      setTrackerError(e instanceof Error ? e.message : "Could not load tracker.");
+    } finally {
+      setTrackerLoading(false);
     }
   }
 
@@ -757,6 +834,11 @@ export default function Home() {
           <p className="sub">Find promising roles, review fit, approve tailoring, then apply on the employer’s site.</p>
         </div>
         <div className="account-menu">
+          {!config.publicMode && (
+            <button className="secondary" onClick={() => document.getElementById("application-tracker")?.scrollIntoView({ behavior: "smooth" })}>
+              My tracker
+            </button>
+          )}
           <details>
             <summary aria-label="Open account menu" title="Account">
               <span aria-hidden="true">{session.user.email?.trim().charAt(0).toUpperCase() || "U"}</span>
@@ -919,12 +1001,15 @@ export default function Home() {
             <p className="sub">Open a listing to confirm it is active and copy the full job description into the review step.</p>
             <div className="background-panel">
               <h3>Daily background search</h3>
-              <p className="sub">When enabled, RoleWeave saves your parsed profile and these filters in Supabase, then adds Adzuna matches to a queue. It does not apply or submit forms.</p>
+              <p className="sub">When enabled, RoleWeave saves your parsed profile and these filters in Supabase, searches Adzuna daily, and emails newly found matches to your sign-in email at 6:00 AM India time. It does not apply or submit forms.</p>
               {!config?.backgroundSearchConfigured && (
                 <p className="err">To enable this, run the updated <code>supabase/schema.sql</code> and configure server-only <code>SUPABASE_URL</code>, <code>SUPABASE_SERVICE_ROLE_KEY</code>, and <code>CRON_SECRET</code> plus the Adzuna credentials. Deploy to Vercel for its daily cron.</p>
               )}
+              {config?.backgroundSearchConfigured && !config.emailNotificationsConfigured && (
+                <p className="err">Daily email alerts need server-only <code>RESEND_API_KEY</code> and <code>RESEND_FROM_EMAIL</code>, with a verified sender in Resend. Add them to the deployment before enabling daily search.</p>
+              )}
               <div className="row">
-                <button onClick={() => void saveBackgroundSearch(true)} disabled={!config?.backgroundSearchConfigured || backgroundSaving || !profile || !targetRole.trim() || roleFilterMismatch}>
+                <button onClick={() => void saveBackgroundSearch(true)} disabled={!config?.backgroundSearchConfigured || !config.emailNotificationsConfigured || backgroundSaving || !profile || !targetRole.trim() || roleFilterMismatch}>
                   {backgroundSaving ? "Saving…" : backgroundEnabled ? "Update daily search" : "Enable daily search"}
                 </button>
                 {backgroundEnabled && (
@@ -1009,12 +1094,27 @@ export default function Home() {
               caption="Estimated match against this job description and the resume structure. ATS systems vary, so this is a guide, not a hiring prediction."
             />
             {result.warnings.length > 0 && <ul className="warn">{result.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+            <div className="ats-comparison" aria-label="ATS score comparison for the same job">
+              <h3>Same-role ATS estimate comparison</h3>
+              <div className="row">
+                <span>Original resume: <strong>{result.originalJobAtsScore.score}/100</strong></span>
+                <span>Tailored resume: <strong>{result.atsScore.score}/100</strong></span>
+                <span>
+                  Change: <strong>{result.atsScore.score - result.originalJobAtsScore.score > 0 ? "+" : ""}{result.atsScore.score - result.originalJobAtsScore.score}</strong>
+                </span>
+              </div>
+              <p className="sub">Both scores use the same job-specific rubric. This is an estimate, not an employer ATS result; tailoring cannot guarantee a higher score, and the resume must not claim skills or experience you do not have.</p>
+            </div>
             {result.review.issues.length > 0 && (
               <details><summary>Reviewer notes ({result.review.issues.length})</summary><ul>{result.review.issues.map((i) => <li key={i}>{i}</li>)}</ul></details>
             )}
             <div className="row">
               <button onClick={() => window.print()}>Print / Save tailored resume as PDF</button>
-              <button className="secondary" onClick={() => void saveToTracker()}>Save to my tracker</button>
+              {!config.publicMode && (
+                <button className="secondary" onClick={() => void saveToTracker()} disabled={!config.trackerConfigured || saveMsg === "Saving…"}>
+                  Save to my tracker
+                </button>
+              )}
               {safeJobUrl && <a className="source-link" href={safeJobUrl} target="_blank" rel="noreferrer">Open job posting / application page ↗</a>}
               {saveMsg && <span className="sub">{saveMsg}</span>}
             </div>
@@ -1023,6 +1123,28 @@ export default function Home() {
           <ResumeView profile={profile} t={result.tailored} />
         </>
       )}
+
+      <section id="application-tracker" className="card section">
+        <h2>My application tracker</h2>
+        <p className="sub">Your saved roles and tailored resume snapshots are private to your account. Saving a role does not submit an application.</p>
+        {config.publicMode && <p className="sub">The tracker is unavailable in public BYOK mode.</p>}
+        {!config.publicMode && !config.trackerConfigured && (
+          <p className="err">Configure server-only <code>SUPABASE_URL</code> and <code>SUPABASE_SERVICE_ROLE_KEY</code> to use the tracker.</p>
+        )}
+        {!config.publicMode && config.trackerConfigured && (
+          <button className="secondary" onClick={() => void refreshTracker()} disabled={trackerLoading}>
+            Refresh tracker
+          </button>
+        )}
+        {trackerError && <p className="err">{trackerError}</p>}
+        {trackerLoading && <p className="sub">Loading saved applications…</p>}
+        {!config.publicMode && config.trackerConfigured && !trackerLoading && !trackerError && trackedApplications.length === 0 && (
+          <p className="sub">Nothing saved yet. Use “Save to my tracker” after tailoring a resume.</p>
+        )}
+        {trackedApplications.map((application) => (
+          <TrackedApplicationCard key={application.id} application={application} />
+        ))}
+      </section>
     </main>
   );
 }
@@ -1054,6 +1176,37 @@ function AtsScorePanel({ title, score, caption }: { title: string; score: AtsSco
         <p className="ats-keywords">No job keywords were identified for comparison. Review the job description and tailored resume manually.</p>
       )}
     </section>
+  );
+}
+
+function TrackedApplicationCard({ application }: { application: TrackerApplication }) {
+  const savedProfile = ProfileSchema.safeParse(application.result?.profile);
+  const savedTailored = TailoredSchema.safeParse(application.result?.tailored);
+  const jobUrl = application.job_url ? safeHttpUrl(application.job_url) : null;
+  const savedDate = Date.parse(application.created_at);
+  return (
+    <article className="job-card">
+      <div className="job-card-head">
+        <div>
+          <h4>{application.title || "Saved role"}</h4>
+          <p className="job-meta">{application.company || "Company not specified"}</p>
+        </div>
+        <span className="pill">{application.status || "saved"}</span>
+      </div>
+      <p className="job-meta">
+        {Number.isFinite(savedDate) ? `Saved ${new Date(savedDate).toLocaleDateString()}` : "Saved"}
+        {application.fit_score !== null ? ` · ${Math.round(application.fit_score)} fit` : ""}
+      </p>
+      {jobUrl && <a className="source-link" href={jobUrl} target="_blank" rel="noreferrer">Open job posting ↗</a>}
+      {savedProfile.success && savedTailored.success ? (
+        <details>
+          <summary>View saved tailored resume</summary>
+          <ResumeView profile={savedProfile.data} t={savedTailored.data} />
+        </details>
+      ) : (
+        <p className="sub">A resume snapshot is not available for this saved item.</p>
+      )}
+    </article>
   );
 }
 

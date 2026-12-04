@@ -50,11 +50,17 @@ create table if not exists public.background_job_matches (
   salary_min numeric,
   salary_max numeric,
   created_at timestamptz not null default now(),
+  email_notification_sent_at timestamptz default now(),
   unique(user_id, source, external_id)
 );
 
+alter table public.background_job_matches
+  add column if not exists email_notification_sent_at timestamptz default now();
 create index if not exists background_job_matches_user_created_idx
   on public.background_job_matches(user_id, created_at desc);
+create index if not exists background_job_matches_pending_email_idx
+  on public.background_job_matches(user_id, created_at)
+  where email_notification_sent_at is null;
 
 alter table public.job_search_preferences enable row level security;
 alter table public.background_job_matches enable row level security;

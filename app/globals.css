@@ -132,7 +132,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
 .brand-lockup { display: flex; align-items: center; margin-bottom: 4px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-.account-menu { position: relative; z-index: 5; margin-top: 2px; }
+.account-menu { position: relative; z-index: 5; display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .account-menu details { position: relative; }
 .account-menu summary {
   display: grid;
@@ -245,6 +245,10 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
 .file-label { margin: 0; }
 .profile-ready { margin: 10px 0; }
 .ats-panel { margin: 14px 0; padding: 14px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 9px; }
+.ats-comparison { margin: 14px 0; padding: 14px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 9px; }
+.ats-comparison h3 { margin: 0; font-size: 1rem; }
+.ats-comparison .row { gap: 12px 20px; }
+.ats-comparison .sub { margin: 8px 0 0; font-size: .82rem; }
 .ats-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ats-panel-head h3 { margin: 0; font-size: 1rem; }
 .ats-number { color: var(--accent); font-size: 1.5rem; white-space: nowrap; }

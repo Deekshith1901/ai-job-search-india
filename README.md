@@ -70,6 +70,8 @@ Set values in `.env.local` for local work and in your hosting provider’s serve
 | `SUPABASE_URL` | Server-side tracker and background queue | Server setting |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-side database access | Secret |
 | `CRON_SECRET` | Authenticates the scheduled background search | Secret |
+| `RESEND_API_KEY` | Sends daily job-match email digests | Secret |
+| `RESEND_FROM_EMAIL` | Verified sender address for job-match emails | Server setting |
 
 Copy `.env.example` for the complete variable list.
 
@@ -100,15 +102,18 @@ Additional site searches are Google queries scoped to supported job-board domain
 
 - Resume text and Gemini keys remain in browser storage by default.
 - Resume text is sent to Gemini only when you request profile extraction, job-fit analysis, or resume tailoring.
-- If you explicitly enable daily background search, RoleWeave stores your parsed profile and search preferences in Supabase and queues Adzuna matches for review. The original resume text remains browser-local.
+- The application tracker is available in the signed-in workspace under **My tracker**. It lists saved roles and keeps the tailored resume snapshot from the time it was saved.
+- If you explicitly enable daily background search, RoleWeave stores your parsed profile and search preferences in Supabase, queues Adzuna matches, and emails new matches to your sign-in email. The original resume text remains browser-local.
 - Background search does not apply to jobs or submit application forms. You can pause it or delete the saved profile copy and queue from the app.
-- The optional application tracker and background search require server-only `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Row-level security is enabled; client policies are not added.
+- The application tracker and background search require server-only `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Row-level security is enabled; client policies are not added.
 
 To set up the database, run [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor.
 
 ### Daily background schedule
 
-Vercel runs `/api/cron/jobs` daily according to [`vercel.json`](vercel.json). Set `CRON_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and the Adzuna credentials in the Vercel **Production** environment. The cron schedule is not run automatically during local development; you can call the local route with a `Bearer` token matching `CRON_SECRET`.
+Vercel runs `/api/cron/jobs` daily at **6:00 AM India time (Asia/Kolkata)** according to [`vercel.json`](vercel.json); the configured cron time is 00:30 UTC. Set `CRON_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, the Adzuna credentials, `RESEND_API_KEY`, and `RESEND_FROM_EMAIL` in the Vercel **Production** environment. Create a Resend account, verify the sender domain/address, and use its API key. Supabase Auth SMTP settings are separate and do not send these job digests. Run the updated [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor to add notification tracking; the migration preserves existing matches without emailing old listings. The cron schedule is not run automatically during local development; you can call the local route with a `Bearer` token matching `CRON_SECRET`.
+
+The general resume-readiness estimate and job-specific ATS estimates use different purposes. After tailoring, RoleWeave compares the original and tailored resume using the same job-specific rubric. These are heuristic estimates; tailoring cannot guarantee a higher score and must not invent qualifications.
 
 ## Deploy and SEO
 

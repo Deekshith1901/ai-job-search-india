@@ -72,18 +72,15 @@ export function scoreOriginalResume(resumeText: string, profile: Profile): AtsSc
   ]);
 }
 
-export function scoreTailoredResume(profile: Profile, analysis: Analysis, tailored: Tailored): AtsScore {
-  const resumeText = ` ${normalize([
-    tailored.headline,
-    tailored.summary,
-    ...tailored.skills,
-    ...tailored.experience.flatMap((item) => [item.role, item.company, ...item.bullets]),
-    ...tailored.projects.flatMap((item) => [item.name, item.tech, ...item.bullets]),
-    ...profile.education.flatMap((item) => [item.school, item.degree, item.details]),
-    ...profile.achievements,
-    ...profile.certifications,
-  ].join(" "))} `;
-
+function scoreJobResume(
+  resumeText: string,
+  analysis: Analysis,
+  profile: Profile,
+  summaryPresent: boolean,
+  skillsPresent: boolean,
+  experiencePresent: boolean,
+  bullets: string[],
+): AtsScore {
   const mustHave = [...new Set(analysis.mustHave.map((keyword) => keyword.trim()).filter(Boolean))];
   const otherKeywords = [...new Set([...analysis.keywords, ...analysis.niceToHave]
     .map((keyword) => keyword.trim())
@@ -102,10 +99,6 @@ export function scoreTailoredResume(profile: Profile, analysis: Analysis, tailor
   const matchedWeight = weightedKeywords
     .filter(({ normalized }) => normalized && resumeText.includes(` ${normalized} `))
     .reduce((sum, item) => sum + item.weight, 0);
-  const bullets = [
-    ...tailored.experience.flatMap((item) => item.bullets),
-    ...tailored.projects.flatMap((item) => item.bullets),
-  ];
   const numberOfMetrics = (resumeText.match(/\b\d+(?:[.,]\d+)?%?\b/g) ?? []).length;
   const hasContact = Boolean(profile.email || profile.phone);
 
@@ -118,9 +111,9 @@ export function scoreTailoredResume(profile: Profile, analysis: Analysis, tailor
     {
       label: "Resume structure and contact details",
       points: (hasContact ? 4 : 0)
-        + (tailored.summary ? 3 : 0)
-        + (tailored.skills.length > 0 ? 4 : 0)
-        + (tailored.experience.length > 0 ? 5 : 0)
+        + (summaryPresent ? 3 : 0)
+        + (skillsPresent ? 4 : 0)
+        + (experiencePresent ? 5 : 0)
         + (profile.education.length > 0 ? 4 : 0),
       maxPoints: 20,
     },
@@ -132,4 +125,46 @@ export function scoreTailoredResume(profile: Profile, analysis: Analysis, tailor
       maxPoints: 20,
     },
   ], matchedKeywords, missingKeywords);
+}
+
+export function scoreOriginalResumeForJob(resumeText: string, profile: Profile, analysis: Analysis): AtsScore {
+  const bullets = [
+    ...profile.experience.flatMap((item) => item.bullets),
+    ...profile.projects.flatMap((item) => item.bullets),
+  ];
+  return scoreJobResume(
+    ` ${normalize(resumeText)} `,
+    analysis,
+    profile,
+    /\b(summary|objective|professional profile)\b/i.test(resumeText),
+    profile.skills.length > 0,
+    profile.experience.length > 0,
+    bullets,
+  );
+}
+
+export function scoreTailoredResume(profile: Profile, analysis: Analysis, tailored: Tailored): AtsScore {
+  const text = [
+    tailored.headline,
+    tailored.summary,
+    ...tailored.skills,
+    ...tailored.experience.flatMap((item) => [item.role, item.company, ...item.bullets]),
+    ...tailored.projects.flatMap((item) => [item.name, item.tech, ...item.bullets]),
+    ...profile.education.flatMap((item) => [item.school, item.degree, item.details]),
+    ...profile.achievements,
+    ...profile.certifications,
+  ].join(" ");
+  const bullets = [
+    ...tailored.experience.flatMap((item) => item.bullets),
+    ...tailored.projects.flatMap((item) => item.bullets),
+  ];
+  return scoreJobResume(
+    ` ${normalize(text)} `,
+    analysis,
+    profile,
+    Boolean(tailored.summary),
+    tailored.skills.length > 0,
+    tailored.experience.length > 0,
+    bullets,
+  );
 }

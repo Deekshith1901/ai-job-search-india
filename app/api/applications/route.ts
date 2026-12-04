@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await db
     .from("applications")
-    .select("id, created_at, company, title, fit_score, status, job_url")
+    .select("id, created_at, company, title, fit_score, status, job_url, result")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(100);
