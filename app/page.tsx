@@ -1006,7 +1006,7 @@ export default function Home() {
                 <p className="err">To enable this, run the updated <code>supabase/schema.sql</code> and configure server-only <code>SUPABASE_URL</code>, <code>SUPABASE_SERVICE_ROLE_KEY</code>, and <code>CRON_SECRET</code> plus the Adzuna credentials. Deploy to Vercel for its daily cron.</p>
               )}
               {config?.backgroundSearchConfigured && !config.emailNotificationsConfigured && (
-                <p className="err">Daily email alerts need server-only <code>RESEND_API_KEY</code> and <code>RESEND_FROM_EMAIL</code>, with a verified sender in Resend. Add them to the deployment before enabling daily search.</p>
+                <p className="err">Daily email alerts need server-only <code>GMAIL_USER</code> and <code>GMAIL_APP_PASSWORD</code>. Use a Google App Password (not your regular Gmail password) and add both to the deployment before enabling daily search.</p>
               )}
               <div className="row">
                 <button onClick={() => void saveBackgroundSearch(true)} disabled={!config?.backgroundSearchConfigured || !config.emailNotificationsConfigured || backgroundSaving || !profile || !targetRole.trim() || roleFilterMismatch}>

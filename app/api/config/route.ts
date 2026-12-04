@@ -10,7 +10,7 @@ export async function GET() {
       publicMode: process.env.PUBLIC_MODE === "true",
       authConfigured: Boolean(supabaseUrl && supabaseAnonKey),
       jobSearchConfigured: Boolean(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY),
-      emailNotificationsConfigured: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL),
+      emailNotificationsConfigured: Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD),
       trackerConfigured: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY),
       backgroundSearchConfigured: Boolean(
         process.env.SUPABASE_URL &&

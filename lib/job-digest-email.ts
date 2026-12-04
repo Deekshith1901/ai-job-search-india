@@ -1,3 +1,5 @@
+import nodemailer from "nodemailer";
+
 export interface EmailJobMatch {
   title: string;
   company: string;
@@ -29,9 +31,9 @@ export async function sendJobDigestEmail(
   role: string,
   matches: EmailJobMatch[],
 ): Promise<void> {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.RESEND_FROM_EMAIL;
-  if (!apiKey || !from) throw new Error("Job alert email is not configured.");
+  const user = process.env.GMAIL_USER?.trim();
+  const password = process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, "");
+  if (!user || !password) throw new Error("Gmail job alert email is not configured.");
   if (matches.length === 0) return;
 
   const safeRole = role.replace(/[\r\n]+/g, " ").trim() || "your search";
@@ -57,23 +59,25 @@ export async function sendJobDigestEmail(
     return `<li style="margin:0 0 18px"><strong>${escapeHtml(job.title)}</strong><br>${escapeHtml(job.company)} - ${escapeHtml(job.location)}${url ? `<br><a href="${escapeHtml(url)}">View listing</a>` : ""}</li>`;
   }).join("");
 
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${apiKey}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      from,
-      to: [recipient],
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: { user, pass: password },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
+  });
+  try {
+    await transporter.sendMail({
+      from: `RoleWeave <${user}>`,
+      to: recipient,
       subject,
       text,
       html: `<div style="font-family:Arial,sans-serif;color:#17172f;max-width:620px;margin:auto"><h1 style="font-size:22px">New job matches for ${escapeHtml(safeRole)}</h1><p>RoleWeave found these new listings based on your saved search:</p><ol>${html}</ol><p style="font-size:13px;color:#62617a">You received this because you enabled daily job search in RoleWeave. Pause daily search in your account to stop these alerts.</p></div>`,
-    }),
-    signal: AbortSignal.timeout(10000),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Job alert email delivery failed (HTTP ${response.status}).`);
+    });
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error && typeof error.code === "string"
+      ? ` (${error.code})`
+      : "";
+    throw new Error(`Gmail job alert delivery failed${code}. Check the App Password and Gmail sending limits.`);
   }
 }

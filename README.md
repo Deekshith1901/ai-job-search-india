@@ -70,8 +70,8 @@ Set values in `.env.local` for local work and in your hosting provider’s serve
 | `SUPABASE_URL` | Server-side tracker and background queue | Server setting |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-side database access | Secret |
 | `CRON_SECRET` | Authenticates the scheduled background search | Secret |
-| `RESEND_API_KEY` | Sends daily job-match email digests | Secret |
-| `RESEND_FROM_EMAIL` | Verified sender address for job-match emails | Server setting |
+| `GMAIL_USER` | Gmail account used to send daily job-match emails | Server setting |
+| `GMAIL_APP_PASSWORD` | Google App Password for Gmail SMTP | Secret |
 
 Copy `.env.example` for the complete variable list.
 
@@ -111,7 +111,7 @@ To set up the database, run [`supabase/schema.sql`](supabase/schema.sql) in the 
 
 ### Daily background schedule
 
-Vercel runs `/api/cron/jobs` daily at **6:00 AM India time (Asia/Kolkata)** according to [`vercel.json`](vercel.json); the configured cron time is 00:30 UTC. Set `CRON_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, the Adzuna credentials, `RESEND_API_KEY`, and `RESEND_FROM_EMAIL` in the Vercel **Production** environment. Create a Resend account, verify the sender domain/address, and use its API key. Supabase Auth SMTP settings are separate and do not send these job digests. Run the updated [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor to add notification tracking; the migration preserves existing matches without emailing old listings. The cron schedule is not run automatically during local development; you can call the local route with a `Bearer` token matching `CRON_SECRET`.
+Vercel runs `/api/cron/jobs` daily at **6:00 AM India time (Asia/Kolkata)** according to [`vercel.json`](vercel.json); the configured cron time is 00:30 UTC. Set `CRON_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, the Adzuna credentials, `GMAIL_USER`, and `GMAIL_APP_PASSWORD` in the Vercel **Production** environment. To create an App Password, enable 2-Step Verification on the sending Google account, then open **Google Account → Security → 2-Step Verification → App passwords**. Use that generated password—not your normal Gmail password. Google describes App Passwords as less secure; use a separate sender account if possible, store the password only as a server-side Vercel variable, and revoke it when no longer needed. Google may not offer App Passwords for some managed accounts or accounts with Advanced Protection. Supabase Auth SMTP settings are separate and do not send these job digests. Run the updated [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor to add notification tracking; the migration preserves existing matches without emailing old listings. Each opted-in user receives alerts at their account email, sent from `GMAIL_USER`. Gmail imposes sending limits, so this free option is suitable for a small beta, not bulk mail; failed notifications remain queued for retry. The cron schedule is not run automatically during local development; you can call the local route with a `Bearer` token matching `CRON_SECRET`.
 
 The general resume-readiness estimate and job-specific ATS estimates use different purposes. After tailoring, RoleWeave compares the original and tailored resume using the same job-specific rubric. These are heuristic estimates; tailoring cannot guarantee a higher score and must not invent qualifications.
 
