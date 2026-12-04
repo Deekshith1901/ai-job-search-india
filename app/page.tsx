@@ -619,6 +619,7 @@ export default function Home() {
   if (!session) {
     return (
       <main className="signin-page">
+        <div className="signin-shell">
         <div className="signin-brand">
           <Image className="signin-logo" src="/roleweave-logo.png" alt="RoleWeave" width={280} height={68} priority />
           <h1 className="visually-hidden">RoleWeave</h1>
@@ -739,6 +740,7 @@ export default function Home() {
             RoleWeave is a job search assistant, not an automated application bot. Verify each listing and submit applications yourself.
           </p>
         </section>
+        </div>
       </main>
     );
   }
