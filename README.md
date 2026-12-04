@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="app/icon.svg" alt="JobForge icon" width="72">
+  <img src="public/roleweave-logo.png" alt="RoleWeave" width="280">
 </p>
 
-<h1 align="center">JobForge</h1>
+<h1 align="center">RoleWeave</h1>
 
 <p align="center">
   An AI-assisted job-search workspace to find relevant openings, review your fit,
@@ -15,18 +15,20 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-28685c.svg" alt="MIT License"></a>
 </p>
 
-## What JobForge does
+## What RoleWeave does
 
-JobForge brings the main steps of a job search into one place:
+RoleWeave brings the main steps of a job search into one place:
 
 1. Sign in with email and password, Google, or GitHub.
 2. Add your work history or select a text-based PDF resume. PDF text extraction runs in your browser.
 3. Search Adzuna by role, location, country, work schedule, and job or internship type.
-4. Open optional searches scoped to LinkedIn, Naukri, Unstop, Glassdoor, Indeed, Internshala, Wellfound, and company career pages.
-5. Review a job description and fit analysis. Approve tailoring before JobForge prepares a resume and cover letter.
+4. Open optional searches scoped to LinkedIn, Naukri, Foundit, HireDoor, Unstop, Glassdoor, Indeed, Internshala, Wellfound, and company career pages.
+5. Review a job description and fit analysis. Approve tailoring before RoleWeave prepares a resume and cover letter.
 6. Review the materials and finish the application on the employer’s website.
 
-JobForge does not scrape or sign in to job boards and does not submit applications. Search links to third-party sites open outside the app. Adzuna results can be stale; confirm every opening on its original application page.
+RoleWeave estimates general ATS readiness when a resume is parsed and estimates job-keyword match after tailoring. These are transparent heuristics, not scores from a particular ATS or a guarantee of interview success.
+
+RoleWeave does not scrape or sign in to job boards and does not submit applications. Search links to third-party sites open outside the app. Adzuna results can be stale; confirm every opening on its original application page.
 
 ## Quick start
 
@@ -90,7 +92,7 @@ The Supabase callback URL belongs in the provider’s developer console. The loc
 
 ## Live job search
 
-Register at [Adzuna Developer](https://developer.adzuna.com/) and set `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` on the server. JobForge searches Adzuna listings by role, location, country, schedule, and opportunity type. It starts with listings from the last seven days and expands to 30 days if there are no matches.
+Register at [Adzuna Developer](https://developer.adzuna.com/) and set `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` on the server. RoleWeave searches Adzuna listings by role, location, country, schedule, and opportunity type. It starts with listings from the last seven days and expands to 30 days if there are no matches.
 
 Additional site searches are Google queries scoped to supported job-board domains. They open on those sites and are not fetched, checked, or stored as live Adzuna results. Provider coverage, terms, and quotas apply.
 
@@ -98,7 +100,7 @@ Additional site searches are Google queries scoped to supported job-board domain
 
 - Resume text and Gemini keys remain in browser storage by default.
 - Resume text is sent to Gemini only when you request profile extraction, job-fit analysis, or resume tailoring.
-- If you explicitly enable daily background search, JobForge stores your parsed profile and search preferences in Supabase and queues Adzuna matches for review. The original resume text remains browser-local.
+- If you explicitly enable daily background search, RoleWeave stores your parsed profile and search preferences in Supabase and queues Adzuna matches for review. The original resume text remains browser-local.
 - Background search does not apply to jobs or submit application forms. You can pause it or delete the saved profile copy and queue from the app.
 - The optional application tracker and background search require server-only `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Row-level security is enabled; client policies are not added.
 
@@ -127,4 +129,4 @@ npm run build
 
 ## License
 
-JobForge is provided under the [MIT License](LICENSE).
+RoleWeave is provided under the [MIT License](LICENSE).

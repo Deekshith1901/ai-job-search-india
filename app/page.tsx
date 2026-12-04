@@ -1,8 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import example from "@/data/profile.example.json";
+import { scoreOriginalResume, scoreTailoredResume, type AtsScore } from "@/lib/ats-score";
 import { ProfileSchema, type Analysis, type Profile, type Review, type Tailored } from "@/lib/schemas";
 
 type Stage = "parse-profile" | "analyze" | "tailor" | "review" | "revise";
@@ -37,12 +39,15 @@ interface Result {
   analysis: Analysis;
   review: Review;
   tailored: Tailored;
+  atsScore: AtsScore;
   warnings: string[];
 }
 
 const SEARCH_SOURCES = [
   { label: "LinkedIn", query: "site:linkedin.com/jobs/" },
   { label: "Naukri", query: "site:naukri.com/job-listings" },
+  { label: "Foundit", query: "site:foundit.in" },
+  { label: "HireDoor", query: "site:hiredoor.in/jobs" },
   { label: "Unstop", query: "site:unstop.com/jobs" },
   { label: "Glassdoor", query: "site:glassdoor.com/Job" },
   { label: "Indeed", query: "site:indeed.com/jobs OR site:indeed.com/viewjob" },
@@ -100,6 +105,7 @@ export default function Home() {
   const [authMessage, setAuthMessage] = useState("");
   const [resumeText, setResumeText] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [originalAtsScore, setOriginalAtsScore] = useState<AtsScore | null>(null);
   const [geminiKey, setGeminiKey] = useState("");
   const [accessKey, setAccessKey] = useState("");
   const [targetRole, setTargetRole] = useState("");
@@ -166,6 +172,7 @@ export default function Home() {
   useEffect(() => {
     if (!session) {
       setProfile(null);
+      setOriginalAtsScore(null);
       setResumeText("");
       setAnalysis(null);
       setResult(null);
@@ -183,6 +190,7 @@ export default function Home() {
       const parsed = savedProfile ? ProfileSchema.safeParse(JSON.parse(savedProfile)) : null;
       setProfile(parsed?.success ? parsed.data : null);
       setResumeText(savedResume ?? (parsed?.success ? JSON.stringify(parsed.data, null, 2) : ""));
+      setOriginalAtsScore(parsed?.success ? scoreOriginalResume(savedResume ?? JSON.stringify(parsed.data), parsed.data) : null);
       if (parsed?.success) {
         const role = parsed.data.experience[0]?.role ?? "";
         setTargetRole(role);
@@ -227,6 +235,7 @@ export default function Home() {
 
   function saveResumeText(value: string) {
     setResumeText(value);
+    if (profile) setOriginalAtsScore(scoreOriginalResume(value, profile));
     if (session) {
       try {
         localStorage.setItem(localKey(session.user.id, "resume"), value);
@@ -295,7 +304,7 @@ export default function Home() {
   async function saveBackgroundSearch(enabled: boolean) {
     if (!session || !profile || !config) return;
     if (enabled && !backgroundEnabled && !window.confirm(
-      "Enable daily background search? JobForge will save your parsed profile and these search filters in Supabase, then add matching Adzuna listings to a review queue. It will not submit applications.",
+      "Enable daily background search? RoleWeave will save your parsed profile and these search filters in Supabase, then add matching Adzuna listings to a review queue. It will not submit applications.",
     )) return;
     setBackgroundMessage("");
     setBackgroundSaving(true);
@@ -467,6 +476,7 @@ export default function Home() {
         { resumeText: resumeText.slice(0, 45000) },
       );
       setProfile(parsed);
+      setOriginalAtsScore(scoreOriginalResume(resumeText, parsed));
       const role = parsed.experience[0]?.role ?? "";
       setTargetRole(role);
       if (/\b(?:intern|internship)\b/i.test(role)) setOpportunity("internship");
@@ -542,6 +552,7 @@ export default function Home() {
         analysis,
         review,
         tailored: final.tailored,
+        atsScore: scoreTailoredResume(profile, analysis, final.tailored),
         warnings: [...new Set([...draft.warnings, ...final.warnings])],
       });
     } catch (e) {
@@ -596,10 +607,11 @@ export default function Home() {
   if (authReady && !config?.authConfigured) {
     return (
       <main>
-        <h1>JobForge</h1>
+        <Image src="/roleweave-logo.png" alt="RoleWeave" width={240} height={58} priority />
+        <h1 className="visually-hidden">RoleWeave</h1>
         <div className="card">
           <strong>Sign-in is not configured.</strong>
-          <p>Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, then enable Google sign-in in Supabase Auth.</p>
+          <p>Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, then enable your preferred sign-in providers in Supabase Auth.</p>
         </div>
       </main>
     );
@@ -608,8 +620,8 @@ export default function Home() {
     return (
       <main className="signin-page">
         <div className="signin-brand">
-          <span className="brand-mark" aria-hidden="true">J</span>
-          <h1>JobForge</h1>
+          <Image className="signin-logo" src="/roleweave-logo.png" alt="RoleWeave" width={280} height={68} priority />
+          <h1 className="visually-hidden">RoleWeave</h1>
           <p className="sub">A thoughtful workspace for your next career move.</p>
         </div>
         <div className="card auth-card">
@@ -659,7 +671,7 @@ export default function Home() {
                 {authBusy ? "Please wait…" : authMode === "sign-up" ? "Create account" : "Sign in"}
               </button>
               <p className="auth-switch">
-                {authMode === "sign-up" ? "Already have an account?" : "New to JobForge?"}{" "}
+                {authMode === "sign-up" ? "Already have an account?" : "New to RoleWeave?"}{" "}
                 <button
                   type="button"
                   className="auth-text-button"
@@ -706,7 +718,7 @@ export default function Home() {
         <section className="landing-copy" aria-labelledby="landing-heading">
           <h2 id="landing-heading">A practical AI job search assistant</h2>
           <p>
-            JobForge helps you organize your job search, find relevant openings, compare a role with your experience,
+            RoleWeave helps you organize your job search, find relevant openings, compare a role with your experience,
             and prepare a tailored resume. Use it as an AI job assistant while keeping control of each application.
           </p>
           <div className="landing-features">
@@ -724,7 +736,7 @@ export default function Home() {
             </div>
           </div>
           <p className="landing-note">
-            JobForge is a job search assistant, not an automated application bot. Verify each listing and submit applications yourself.
+            RoleWeave is a job search assistant, not an automated application bot. Verify each listing and submit applications yourself.
           </p>
         </section>
       </main>
@@ -737,8 +749,8 @@ export default function Home() {
       <div className="topbar">
         <div>
           <div className="brand-lockup">
-            <span className="brand-mark small" aria-hidden="true">J</span>
-            <h1>JobForge</h1>
+            <Image className="topbar-logo" src="/roleweave-logo.png" alt="RoleWeave" width={180} height={44} priority />
+            <h1 className="visually-hidden">RoleWeave</h1>
           </div>
           <p className="sub">Find promising roles, review fit, approve tailoring, then apply on the employer’s site.</p>
         </div>
@@ -773,6 +785,13 @@ export default function Home() {
           <p className="sub profile-ready">
             Profile ready for <strong>{profile.name}</strong> · {profile.skills.length} skills · {profile.experience.length} roles
           </p>
+        )}
+        {profile && originalAtsScore && (
+          <AtsScorePanel
+            title="Resume ATS readiness estimate"
+            score={originalAtsScore}
+            caption="A general check of resume structure and readable content, not a score from a specific employer’s ATS."
+          />
         )}
         {config.publicMode ? (
           <div className="key-entry">
@@ -857,10 +876,10 @@ export default function Home() {
             <button onClick={() => void searchJobs()} disabled={jobsLoading || !targetRole.trim() || !config?.jobSearchConfigured || roleFilterMismatch}>
               {jobsLoading ? "Searching Adzuna…" : "Search live listings"}
             </button>
-            <p className="sub search-disclaimer">Listings are from Adzuna; if no results were indexed in the last seven days, JobForge expands the search to 30 days. Older listings may be closed—confirm availability on the source page. Internship matching uses search terms and may not perfectly classify every listing.</p>
+            <p className="sub search-disclaimer">Listings are from Adzuna; if no results were indexed in the last seven days, RoleWeave expands the search to 30 days. Older listings may be closed—confirm availability on the source page. Internship matching uses search terms and may not perfectly classify every listing.</p>
             <div className="external-search-panel">
               <h3>Search other job sites</h3>
-              <p className="sub">These open Google searches limited to pages from each site. Results are not fetched or verified by JobForge; check the listing on the original site.</p>
+              <p className="sub">These open Google searches limited to pages from each site. Results are not fetched or verified by RoleWeave; check the listing on the original site.</p>
               {externalSearchLinks.length > 0 ? (
                 <div className="source-list">
                   {externalSearchLinks.map((source) => (
@@ -898,7 +917,7 @@ export default function Home() {
             <p className="sub">Open a listing to confirm it is active and copy the full job description into the review step.</p>
             <div className="background-panel">
               <h3>Daily background search</h3>
-              <p className="sub">When enabled, JobForge saves your parsed profile and these filters in Supabase, then adds Adzuna matches to a queue. It does not apply or submit forms.</p>
+              <p className="sub">When enabled, RoleWeave saves your parsed profile and these filters in Supabase, then adds Adzuna matches to a queue. It does not apply or submit forms.</p>
               {!config?.backgroundSearchConfigured && (
                 <p className="err">To enable this, run the updated <code>supabase/schema.sql</code> and configure server-only <code>SUPABASE_URL</code>, <code>SUPABASE_SERVICE_ROLE_KEY</code>, and <code>CRON_SECRET</code> plus the Adzuna credentials. Deploy to Vercel for its daily cron.</p>
               )}
@@ -982,6 +1001,11 @@ export default function Home() {
         <>
           <section className="card section">
             <h2>Tailored application · {result.analysis.title || "Role"}</h2>
+            <AtsScorePanel
+              title="Tailored resume ATS match estimate"
+              score={result.atsScore}
+              caption="Estimated match against this job description and the resume structure. ATS systems vary, so this is a guide, not a hiring prediction."
+            />
             {result.warnings.length > 0 && <ul className="warn">{result.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
             {result.review.issues.length > 0 && (
               <details><summary>Reviewer notes ({result.review.issues.length})</summary><ul>{result.review.issues.map((i) => <li key={i}>{i}</li>)}</ul></details>
@@ -992,12 +1016,42 @@ export default function Home() {
               {safeJobUrl && <a className="source-link" href={safeJobUrl} target="_blank" rel="noreferrer">Open job posting / application page ↗</a>}
               {saveMsg && <span className="sub">{saveMsg}</span>}
             </div>
-            <p className="sub apply-note">Review the tailored materials, then complete and submit the application on the employer’s site. JobForge will not submit applications or store job-board passwords.</p>
+            <p className="sub apply-note">Review the tailored materials, then complete and submit the application on the employer’s site. RoleWeave will not submit applications or store job-board passwords.</p>
           </section>
           <ResumeView profile={profile} t={result.tailored} />
         </>
       )}
     </main>
+  );
+}
+
+function AtsScorePanel({ title, score, caption }: { title: string; score: AtsScore; caption: string }) {
+  return (
+    <section className="ats-panel" aria-label={`${title}: ${score.score} out of 100`}>
+      <div className="ats-panel-head">
+        <h3>{title}</h3>
+        <strong className="ats-number">{score.score}<span>/100</span></strong>
+      </div>
+      <p className="ats-caption">{caption}</p>
+      <ul className="ats-checks">
+        {score.checks.map((check) => (
+          <li key={check.label}>
+            <span>{check.label}</span>
+            <meter min="0" max={check.maxPoints} value={check.points}>{check.points} of {check.maxPoints}</meter>
+            <strong>{check.points}/{check.maxPoints}</strong>
+          </li>
+        ))}
+      </ul>
+      {score.matchedKeywords.length > 0 && (
+        <p className="ats-keywords"><strong>Matched terms:</strong> {score.matchedKeywords.join(", ")}</p>
+      )}
+      {score.missingKeywords.length > 0 && (
+        <p className="ats-keywords"><strong>Job terms not found in the generated resume:</strong> {score.missingKeywords.slice(0, 10).join(", ")}{score.missingKeywords.length > 10 ? "…" : ""}</p>
+      )}
+      {score.checks[0]?.label === "Job-description keyword match" && score.matchedKeywords.length === 0 && score.missingKeywords.length === 0 && (
+        <p className="ats-keywords">No job keywords were identified for comparison. Review the job description and tailored resume manually.</p>
+      )}
+    </section>
   );
 }
 
