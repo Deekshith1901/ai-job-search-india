@@ -81,11 +81,10 @@ BYOK users should create and manage their keys through [Google AI Studio](https:
 ## Supabase and sign-in
 
 1. Create a Supabase project and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-2. In **Authentication → Sign In / Providers**, enable **Email** and turn on **Confirm email**. New users must verify their email once; after verification they can sign in with their password without another code.
-3. In **Authentication → Email Templates → Confirm signup**, include `{{ .Token }}` in the message body so Supabase sends a one-time verification code. The app accepts the 6-digit code and can request a resend.
-4. In **Authentication → URL Configuration**, set the Site URL to your app’s origin and add allowed redirect URLs for `http://localhost:3000` and your deployed app origin.
-5. To enable Google or GitHub sign-in, create an OAuth app with the provider and register Supabase’s callback URL as the provider’s redirect URI. It is usually `https://<project-ref>.supabase.co/auth/v1/callback`.
-6. Enable the Google or GitHub provider in Supabase and enter its Client ID and Client Secret. LinkedIn remains an optional job-search source, not a sign-in provider.
+2. In **Authentication → Sign In / Providers → Email**, enable email/password sign-in and turn **Confirm email** off. With confirmation disabled, new accounts can sign in immediately without an email OTP. This skips proof of email ownership; enable confirmation and configure SMTP before using email verification in production.
+3. In **Authentication → URL Configuration**, set the Site URL to your app’s origin and add allowed redirect URLs for `http://localhost:3000` and your deployed app origin.
+4. To enable Google or GitHub sign-in, create an OAuth app with the provider and register Supabase’s callback URL as the provider’s redirect URI. It is usually `https://<project-ref>.supabase.co/auth/v1/callback`.
+5. Enable the Google or GitHub provider in Supabase and enter its Client ID and Client Secret. LinkedIn remains an optional job-search source, not a sign-in provider.
 
 The Supabase callback URL belongs in the provider’s developer console. The local and deployed app URLs belong in Supabase’s allowed redirect URL list. Keep OAuth client secrets private.
 

@@ -191,7 +191,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
 .email-auth-form label { margin: 4px 0 -4px; }
 .email-auth-form input { min-height: 44px; }
 .email-auth-form > button { min-height: 46px; margin-top: 6px; }
-.email-auth-form #verification-code { text-align: center; font-size: 1.15rem; letter-spacing: .3em; }
 .auth-switch { margin: 8px 0 0; color: var(--muted); font-size: .85rem; text-align: center; }
 .auth-text-button {
   display: inline;
@@ -211,8 +210,6 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
   box-shadow: none;
   transform: none;
 }
-.auth-actions { display: flex; justify-content: space-between; gap: 10px; }
-.auth-actions .auth-text-button { font-size: .82rem; }
 .auth-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 12px; color: var(--muted); font-size: .78rem; }
 .auth-divider::before, .auth-divider::after { height: 1px; flex: 1; background: var(--line); content: ""; }
 .auth-message { margin: 12px 0 0; font-size: .86rem; text-align: left; }
